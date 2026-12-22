@@ -172,7 +172,7 @@ static const uint8_t procon_hid_descriptor[] = {
 };
 
 static esp_hidd_app_param_t app_param = {
-  .name = "Pro Controller",
+  .name = "Wireless Gamepad",  // SDPサービス名（実機確認済み実装に合わせる）
   .description = "Nintendo Switch Pro Controller",
   .provider = "Nintendo",
   .subclass = 0x08,
@@ -241,7 +241,7 @@ void smartDelay(unsigned long ms) {
   unsigned long start = millis();
   while (millis() - start < ms) {
     server.handleClient();
-    if (btConnected && (millis() - lastBtPoll >= 15)) {
+    if (btConnected && (millis() - lastBtPoll >= 100)) {
       lastBtPoll = millis();
       sendProConReport();
     }
@@ -401,6 +401,7 @@ bool initSwitchBluetooth() {
     return false;
   }
 
+  esp_bt_sleep_disable();  // モデムスリープ無効（接続安定化）
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
   esp_bt_gap_set_device_name("Pro Controller");
 #else
@@ -410,7 +411,7 @@ bool initSwitchBluetooth() {
   esp_bt_cod_t cod;
   cod.major = 0x05;  // Peripheral
   cod.minor = 0x02;  // Gamepad
-  cod.service = 0x00;
+  cod.service = 0x01;  // Limited Discoverable（CoD 0x002508）
   esp_bt_gap_set_cod(cod, ESP_BT_SET_COD_ALL);
 
   // SSP: 入出力なし（Just Works）として振る舞う
@@ -1125,7 +1126,7 @@ void loop() {
     ESP.restart();
   }
 
-  if (btConnected && (millis() - lastBtPoll >= 15)) {
+  if (btConnected && (millis() - lastBtPoll >= 100)) {
     lastBtPoll = millis();
     sendProConReport();
   }
