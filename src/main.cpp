@@ -44,13 +44,15 @@ WebServer server(80);
 // 1. スマホ接続用 Wi-Fi設定
 // パスワードはWeb画面から変更でき、本体に保存される。
 // 忘れた場合は、GPIO13とGNDをショートした状態で電源を入れるか、
-// 起動後10秒以内に電源を切る操作を3回繰り返すと初期値に戻る。
+// 起動後10秒以内に電源を切る操作を3回繰り返すか、
+// シリアルから reset-pass コマンドを送ると初期値に戻る。
 const char* AP_SSID = "ESP32-Switch-Counter";
 const char* AP_PASS_DEFAULT = "12345678";
 #define PASS_RESET_GPIO 13
 String apPassword = AP_PASS_DEFAULT;
 unsigned long wifiRestartAt = 0;  // 0以外なら、その時刻に再起動して新パスワードを反映
 bool bootStreakCleared = false;   // 起動後10秒経過で電源入れ直し回数をリセット済みか
+String serialLine = "";           // シリアルコマンド受信バッファ
 
 // 2. カメラ・LEDピン設定 (AI-Thinker ESP32-CAM 標準)
 #define PWDN_GPIO_NUM     32
@@ -1084,6 +1086,32 @@ void setup() {
 
 void loop() {
   server.handleClient();
+
+  // シリアルコマンド受付（115200bps、改行で確定）
+  //   reset-pass : Wi-Fiパスワードを初期値に戻して再起動
+  //   help       : コマンド一覧を表示
+  while (Serial.available() > 0) {
+    char c = (char)Serial.read();
+    if (c == '\n' || c == '\r') {
+      serialLine.trim();
+      if (serialLine == "reset-pass") {
+        prefs.remove("apPass");
+        prefs.putUChar("bootStreak", 0);
+        Serial.println("[Wi-Fi] シリアルコマンドでパスワードを初期値に戻しました。再起動します");
+        delay(100);
+        ESP.restart();
+      } else if (serialLine == "help") {
+        Serial.println("コマンド一覧:");
+        Serial.println("  reset-pass  Wi-Fiパスワードを初期値(12345678)に戻して再起動");
+        Serial.println("  help        この一覧を表示");
+      } else if (serialLine.length() > 0) {
+        Serial.println("不明なコマンドです。help で一覧を表示します");
+      }
+      serialLine = "";
+    } else if (serialLine.length() < 64) {
+      serialLine += c;
+    }
+  }
 
   // 起動後10秒間電源が入ったままなら、電源入れ直し回数をリセットする
   if (!bootStreakCleared && millis() - bootTime >= 10000) {
