@@ -43,12 +43,14 @@ WebServer server(80);
 
 // 1. スマホ接続用 Wi-Fi設定
 // パスワードはWeb画面から変更でき、本体に保存される。
-// 忘れた場合は、GPIO13とGNDをショートした状態で電源を入れると初期値に戻る。
+// 忘れた場合は、GPIO13とGNDをショートした状態で電源を入れるか、
+// 起動後10秒以内に電源を切る操作を3回繰り返すと初期値に戻る。
 const char* AP_SSID = "ESP32-Switch-Counter";
 const char* AP_PASS_DEFAULT = "12345678";
 #define PASS_RESET_GPIO 13
 String apPassword = AP_PASS_DEFAULT;
 unsigned long wifiRestartAt = 0;  // 0以外なら、その時刻に再起動して新パスワードを反映
+bool bootStreakCleared = false;   // 起動後10秒経過で電源入れ直し回数をリセット済みか
 
 // 2. カメラ・LEDピン設定 (AI-Thinker ESP32-CAM 標準)
 #define PWDN_GPIO_NUM     32
@@ -994,12 +996,21 @@ void setup() {
 
   prefs.begin("sw-oled-var", false);
 
-  // GPIO13とGNDをショートした状態で起動したら、Wi-Fiパスワードを初期値に戻す
+  // パスワード初期化の判定:
+  //  (1) GPIO13とGNDをショートした状態で起動
+  //  (2) 起動後10秒以内に電源を切る操作を3回繰り返す
+  //      （10秒以上電源が入ったままなら回数はリセットされる）
   pinMode(PASS_RESET_GPIO, INPUT_PULLUP);
   delay(10);
-  if (digitalRead(PASS_RESET_GPIO) == LOW) {
+  bool pinShorted = (digitalRead(PASS_RESET_GPIO) == LOW);
+  uint8_t bootStreak = prefs.getUChar("bootStreak", 0) + 1;
+  if (pinShorted || bootStreak >= 3) {
     prefs.remove("apPass");
-    Serial.println("[Wi-Fi] GPIO13ショート検出。パスワードを初期値に戻しました");
+    prefs.putUChar("bootStreak", 0);
+    Serial.printf("[Wi-Fi] %s。パスワードを初期値に戻しました\n",
+                  pinShorted ? "GPIO13ショート検出" : "電源入れ直し3回検出");
+  } else {
+    prefs.putUChar("bootStreak", bootStreak);
   }
   apPassword = prefs.getString("apPass", AP_PASS_DEFAULT);
   if (apPassword.length() < 8 || apPassword.length() > 63) {
@@ -1073,6 +1084,12 @@ void setup() {
 
 void loop() {
   server.handleClient();
+
+  // 起動後10秒間電源が入ったままなら、電源入れ直し回数をリセットする
+  if (!bootStreakCleared && millis() - bootTime >= 10000) {
+    bootStreakCleared = true;
+    prefs.putUChar("bootStreak", 0);
+  }
 
   if (wifiRestartAt != 0 && millis() >= wifiRestartAt) {
     Serial.println("[Wi-Fi] 新パスワード反映のため再起動します");
