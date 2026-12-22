@@ -41,9 +41,14 @@
 Preferences prefs;
 WebServer server(80);
 
-// 1. スマホ接続用 Wi-Fi設定（パスワードは必ず変更して使うこと）
+// 1. スマホ接続用 Wi-Fi設定
+// パスワードはWeb画面から変更でき、本体に保存される。
+// 忘れた場合は、GPIO13とGNDをショートした状態で電源を入れると初期値に戻る。
 const char* AP_SSID = "ESP32-Switch-Counter";
-const char* AP_PASS = "12345678";
+const char* AP_PASS_DEFAULT = "12345678";
+#define PASS_RESET_GPIO 13
+String apPassword = AP_PASS_DEFAULT;
+unsigned long wifiRestartAt = 0;  // 0以外なら、その時刻に再起動して新パスワードを反映
 
 // 2. カメラ・LEDピン設定 (AI-Thinker ESP32-CAM 標準)
 #define PWDN_GPIO_NUM     32
@@ -696,6 +701,13 @@ img{max-width:100%;border-radius:8px;margin-top:10px;border:1px solid #ddd;}
 <a href="/start"><button type="button" class="action btn-start">▶ 開始 / 再開</button></a>
 <a href="/pause"><button type="button" class="action btn-pause">⏸ 一時停止</button></a>
 </div>
+<div class="card"><h3 style="margin-top:0;">Wi-Fiパスワード変更</h3>
+<form action="/wifi-pass" method="POST">
+<div><input type="password" name="cur" placeholder="現在のパスワード" required></div>
+<div><input type="password" name="new" minlength="8" maxlength="63" placeholder="新しいパスワード(8〜63文字)" required></div>
+<button type="submit" class="action btn-set">変更して再起動</button></form>
+<p style="color:#666;font-size:13px;">変更後は本体が再起動します。新しいパスワードでWi-Fiに接続し直してください。</p>
+</div>
 <div id="photoCard" class="card" style="display:none;">
 <h3 id="photoTitle" style="margin-top:0;">最新の撮影写真</h3>
 <img id="photoImg" alt="最新写真">
@@ -798,6 +810,46 @@ void handleWebPause() {
   if (busyProcessing) pendingAction = PENDING_PAUSE;
   else applyPause();
   redirectRoot();
+}
+
+void handleWebWifiPass() {
+  if (busyProcessing) {
+    server.send(409, "text/plain; charset=utf-8",
+                "番号送信中のため変更できません。送信が終わってから再度お試しください");
+    return;
+  }
+  String cur = server.arg("cur");
+  String nw = server.arg("new");
+  if (cur != apPassword) {
+    server.send(403, "text/plain; charset=utf-8", "現在のパスワードが違います");
+    return;
+  }
+  if (nw.length() < 8 || nw.length() > 63) {
+    server.send(400, "text/plain; charset=utf-8",
+                "新しいパスワードは8〜63文字で指定してください");
+    return;
+  }
+  for (size_t i = 0; i < nw.length(); i++) {
+    if ((uint8_t)nw[i] < 0x21 || (uint8_t)nw[i] > 0x7e) {
+      server.send(400, "text/plain; charset=utf-8",
+                  "パスワードに使えるのは半角英数字と記号です");
+      return;
+    }
+  }
+  apPassword = nw;
+  prefs.putString("apPass", apPassword);
+  saveFullState();
+  Serial.println("[Wi-Fi] パスワードを変更しました。再起動します");
+  server.send(200, "text/html; charset=utf-8",
+              "<!DOCTYPE html><html lang=\"ja\"><head><meta charset=\"UTF-8\">"
+              "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
+              "<title>パスワード変更</title></head>"
+              "<body style=\"font-family:sans-serif;text-align:center;padding:32px;\">"
+              "<h3>パスワードを変更しました</h3>"
+              "<p>本体が再起動します。新しいパスワードでWi-Fi "
+              "ESP32-Switch-Counter に接続し直してから、"
+              "http://192.168.4.1 を開いてください。</p></body></html>");
+  wifiRestartAt = millis() + 1500;
 }
 
 void handleWebLatestPhoto() {
@@ -941,6 +993,18 @@ void setup() {
   digitalWrite(FLASH_LED_GPIO, LOW);
 
   prefs.begin("sw-oled-var", false);
+
+  // GPIO13とGNDをショートした状態で起動したら、Wi-Fiパスワードを初期値に戻す
+  pinMode(PASS_RESET_GPIO, INPUT_PULLUP);
+  delay(10);
+  if (digitalRead(PASS_RESET_GPIO) == LOW) {
+    prefs.remove("apPass");
+    Serial.println("[Wi-Fi] GPIO13ショート検出。パスワードを初期値に戻しました");
+  }
+  apPassword = prefs.getString("apPass", AP_PASS_DEFAULT);
+  if (apPassword.length() < 8 || apPassword.length() > 63) {
+    apPassword = AP_PASS_DEFAULT;
+  }
   digitLength = prefs.getUChar("digits", 4);
   if (digitLength < 4 || digitLength > 8) digitLength = 4;
   maxCount = calcMaxCount(digitLength);
@@ -959,7 +1023,7 @@ void setup() {
   sdAvailable = initSDCard();
   initSwitchBluetooth();
 
-  wifiOk = WiFi.softAP(AP_SSID, AP_PASS);
+  wifiOk = WiFi.softAP(AP_SSID, apPassword.c_str());
   if (!wifiOk) setError("Wi-Fiアクセスポイントの開始に失敗");
 
   server.on("/", handleWebRoot);
@@ -967,6 +1031,7 @@ void setup() {
   server.on("/set", handleWebSetNumber);
   server.on("/start", handleWebStart);
   server.on("/pause", handleWebPause);
+  server.on("/wifi-pass", HTTP_POST, handleWebWifiPass);
   server.on("/latest.jpg", handleWebLatestPhoto);
   server.on("/download/photo", handleWebDownloadPhoto);
   server.on("/download/log", handleWebDownloadLog);
@@ -1008,6 +1073,12 @@ void setup() {
 
 void loop() {
   server.handleClient();
+
+  if (wifiRestartAt != 0 && millis() >= wifiRestartAt) {
+    Serial.println("[Wi-Fi] 新パスワード反映のため再起動します");
+    delay(100);
+    ESP.restart();
+  }
 
   if (btConnected && (millis() - lastBtPoll >= 15)) {
     lastBtPoll = millis();
