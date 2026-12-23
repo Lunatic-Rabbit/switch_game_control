@@ -1,6 +1,6 @@
 # ESP32-CAM Switchカウンター 仕様書
 
-対象リポジトリ: `Lunatic-Rabbit/switch_game_control`（非公開）
+対象リポジトリ: `Lunatic-Rabbit/switch_game_control`
 対象ソース: `src/main.cpp`
 作成日: 2026-12-23
 
