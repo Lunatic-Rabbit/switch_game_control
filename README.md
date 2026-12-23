@@ -110,10 +110,13 @@ pio device monitor # シリアルログ（115200bps）
 
 ## 対応ボードの購入先
 
-※以下はアフィリエイト広告です。リンク先で購入されると、作者に紹介料が入ります。
+※以下はアフィリエイト広告です。リンク先で購入されると、作者に紹介料が入ります。　
 
+- ①Freenove FNK0060B（Historia）
 - [対応ボード（楽天市場）](https://a.r10.to/hYM0PE)
+- ②Freenove FNK0060B（Historia）MicroSDカード1GB
 - [対応ボード その2（楽天市場）](https://a.r10.to/h5aucs)
+- ③
 - [対応ボード その3（楽天市場）](https://a.r10.to/hPGLpZ)
 
 
