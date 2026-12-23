@@ -115,7 +115,7 @@ pio device monitor # シリアルログ（115200bps）
 下記の①②機器は、日本国内で使用できる『技適取得機器』です。
 - ①Freenove FNK0060B（Historia）
 - [対応ボード（楽天市場）](https://a.r10.to/hYM0PE)
-- ②Freenove FNK0060B（Historia）MicroSDカード1GB
+- ②Freenove FNK0060B １GBカード付き（グットバリュー）
 - [対応ボード その2（楽天市場）](https://a.r10.to/h5aucs)
 
 ※その他の機器は、総務省へ届出して『技適未取得機器を用いた実験等の特例制度』で使える場合があります。
