@@ -114,6 +114,7 @@ pio device monitor # シリアルログ（115200bps）
 
 - [対応ボード（楽天市場）](https://a.r10.to/hYM0PE)
 - [対応ボード その2（楽天市場）](https://a.r10.to/h5aucs)
+- [対応ボード その3（楽天市場）](https://a.r10.to/hPGLpZ)
 
 
 ## ライセンス
