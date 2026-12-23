@@ -1,4 +1,4 @@
-# ESP32-CAM Switchカウンター 修正版 v2
+# ESP32-CAM Switchカウンター
 
 AI-Thinker ESP32-CAMで、Nintendo Switchに「Pro Controller」としてBluetooth接続し、
 4〜8桁の数字を順番に送信する自動カウンター。6件ごとに撮影してmicroSDへ保存し、
@@ -112,13 +112,13 @@ pio device monitor # シリアルログ（115200bps）
 
 ※以下はアフィリエイト広告です。リンク先で購入されると、作者に紹介料が入ります。　
 
-下記の①②機器は、日本国内での仕様『技適取得機器』です。
+下記の①②機器は、日本国内で使用できる『技適取得機器』です。
 - ①Freenove FNK0060B（Historia）
 - [対応ボード（楽天市場）](https://a.r10.to/hYM0PE)
 - ②Freenove FNK0060B（Historia）MicroSDカード1GB
 - [対応ボード その2（楽天市場）](https://a.r10.to/h5aucs)
 
-※その他の機器は、総務省に申請して『技適未取得機器を用いた実験等の特例制度』で使える場合があります。
+※その他の機器は、総務省へ届出して『技適未取得機器を用いた実験等の特例制度』で使える場合があります。
 
 ## ライセンス
 
