@@ -116,7 +116,7 @@ pio device monitor # シリアルログ（115200bps）
 - [対応ボード（楽天市場）](https://a.r10.to/hYM0PE)
 - ②Freenove FNK0060B（Historia）MicroSDカード1GB
 - [対応ボード その2（楽天市場）](https://a.r10.to/h5aucs)
-- ③
+- ③ESP32-CAM-MBセット（逸品LIFE）技適がないので電波法の特例措置
 - [対応ボード その3（楽天市場）](https://a.r10.to/hPGLpZ)
 
 
